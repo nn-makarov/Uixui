@@ -91,6 +91,19 @@ export async function createPublicOrder(
         throw new OrderCreateError("Фотографии устарели. Загрузите их ещё раз.", 400)
       }
 
+      if (uploads.length) {
+        const claimed = await tx.tempUpload.deleteMany({
+          where: {
+            id: { in: uploads.map((upload) => upload.id) },
+            sessionId: uploadSessionId,
+            expiresAt: { gt: new Date() },
+          },
+        })
+        if (claimed.count !== uploads.length) {
+          throw new OrderCreateError("Фотографии уже использованы или устарели. Загрузите их ещё раз.", 409)
+        }
+      }
+
       const createdOrder = await tx.order.create({
         data: {
           publicTokenHash: publicToken.hash,
@@ -135,21 +148,12 @@ export async function createPublicOrder(
         },
       })
 
-      if (uploads.length) {
-        await tx.tempUpload.deleteMany({
-          where: {
-            id: { in: uploads.map((upload) => upload.id) },
-            sessionId: uploadSessionId,
-          },
-        })
-      }
-
       return createdOrder
     })
 
     return { token: publicToken.token, status: 201 as const }
   } catch (error) {
-    if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002" || error instanceof OrderCreateError && error.status === 409) {
       const racedOrder = await client.order.findUnique({ where: { idempotencyKey } })
       if (racedOrder) return replayExistingOrder(racedOrder)
     }
