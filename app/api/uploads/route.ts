@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { readBoundedForm, readBoundedJson, RequestBodyError } from "@/lib/security/request-body"
 import { hasSameOrigin } from "@/lib/security/origin"
 import { randomUUID } from "node:crypto"
 import { mkdir, writeFile, unlink } from "node:fs/promises"
@@ -28,7 +29,7 @@ export async function POST(req: Request) {
   const sessionId = getSessionId(req)
   const createdKeys: string[] = []
   try {
-    const form = await req.formData()
+    const form = await readBoundedForm(req, MAX_FILES * MAX_UPLOAD_BYTES + 1024 * 1024)
     const files = form.getAll("files").filter((entry): entry is File => entry instanceof File)
     if (!files.length || files.length > MAX_FILES) {
       return NextResponse.json({ error: "Можно загрузить от 1 до 3 фотографий" }, { status: 400 })
@@ -62,6 +63,7 @@ export async function POST(req: Request) {
   } catch (error) {
     if (createdKeys.length) await prisma.tempUpload.deleteMany({ where: { storageKey: { in: createdKeys } } }).catch(() => undefined)
     await Promise.all(createdKeys.map((key) => unlink(path.join(storageRoot, key)).catch(() => undefined)))
+    if (error instanceof RequestBodyError) return NextResponse.json({ error: error.message }, { status: error.status })
     if (error instanceof PhotoProcessingError) {
       return NextResponse.json({ error: error.message }, { status: 400 })
     }
@@ -76,8 +78,8 @@ export async function DELETE(req: Request) {
   if (limited) return limited
   const sessionId = getSessionId(req)
   try {
-    const body = await req.json()
-    const ids = Array.isArray(body.ids) ? body.ids.filter((id: unknown): id is string => typeof id === "string") : []
+    const body = await readBoundedJson(req, 16 * 1024) as { ids?: unknown } | null
+    const ids = Array.isArray(body?.ids) ? body.ids.filter((id: unknown): id is string => typeof id === "string") : []
     if (!ids.length || ids.length > MAX_FILES) return NextResponse.json({ error: "Некорректный список фотографий" }, { status: 400 })
     const uploads = await prisma.tempUpload.findMany({ where: { id: { in: ids }, sessionId } })
     for (const upload of uploads) {
@@ -92,7 +94,8 @@ export async function DELETE(req: Request) {
       }
     }
     return NextResponse.json({ success: true })
-  } catch {
+  } catch (error) {
+    if (error instanceof RequestBodyError) return NextResponse.json({ error: error.message }, { status: error.status })
     return NextResponse.json({ error: "Не удалось удалить фотографии" }, { status: 500 })
   }
 }
