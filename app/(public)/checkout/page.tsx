@@ -42,6 +42,7 @@ export default function CheckoutPage() {
   const initializedRef = useRef(false)
   const completedRef = useRef(false)
   const submittingRef = useRef(false)
+  const pendingUploadsRef = useRef<{ key: string; ids: string[] } | null>(null)
 
   // Инициализация хранилища
   useEffect(() => {
@@ -62,6 +63,9 @@ export default function CheckoutPage() {
       ? draft.idempotencyKey
       : createCheckoutIdempotencyKey()
 
+    if (draft?.idempotencyKey === nextKey && draft.uploadIds?.length) {
+      pendingUploadsRef.current = { key: nextKey, ids: draft.uploadIds }
+    }
     setFormData(initialFormData)
     idempotencyKeyRef.current = nextKey
     fingerprintRef.current = currentFingerprint
@@ -79,6 +83,7 @@ export default function CheckoutPage() {
       nextKey = createCheckoutIdempotencyKey()
     }
 
+    if (pendingUploadsRef.current?.key !== nextKey) pendingUploadsRef.current = null
     idempotencyKeyRef.current = nextKey
     fingerprintRef.current = fingerprint
     if (nextKey !== idempotencyKey) setIdempotencyKey(nextKey)
@@ -89,6 +94,7 @@ export default function CheckoutPage() {
       fingerprint,
       formData,
       savedAt: Date.now(),
+      uploadIds: pendingUploadsRef.current?.ids,
     })
   }, [draftReady, formData, hasHydrated, idempotencyKey, items])
 
@@ -113,17 +119,28 @@ export default function CheckoutPage() {
     )
   }
 
+  const invalidatePhotoSubmission = () => {
+    pendingUploadsRef.current = null
+    const key = createCheckoutIdempotencyKey()
+    idempotencyKeyRef.current = key
+    setIdempotencyKey(key)
+  }
+
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
       const newFiles = Array.from(e.target.files)
       const allowed = newFiles.filter((file) => ["image/jpeg", "image/png", "image/webp"].includes(file.type) && file.size <= 5 * 1024 * 1024)
       if (allowed.length !== newFiles.length) setError("Подходят только JPEG, PNG или WebP до 5 МБ каждый")
+      if (allowed.length) invalidatePhotoSubmission()
       setPhotos((prev) => [...prev, ...allowed].slice(0, 3))
       e.target.value = ""
     }
   }
 
-  const removePhoto = (index: number) => setPhotos((prev) => prev.filter((_, i) => i !== index))
+  const removePhoto = (index: number) => {
+    invalidatePhotoSubmission()
+    setPhotos((prev) => prev.filter((_, i) => i !== index))
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -161,8 +178,8 @@ export default function CheckoutPage() {
         description: i.description,
       }))
 
-      let uploadIds: string[] = []
-      if (photos.length) {
+      let uploadIds: string[] = pendingUploadsRef.current?.key === submissionKey ? pendingUploadsRef.current.ids : []
+      if (photos.length && !uploadIds.length) {
         const uploadForm = new FormData()
         photos.forEach((photo) => uploadForm.append("files", photo))
         const uploadResponse = await fetch("/api/uploads", {
@@ -174,6 +191,9 @@ export default function CheckoutPage() {
         if (!uploadResponse.ok) throw new Error(uploadData.error || "Не удалось загрузить фотографии")
         uploadIds = uploadData.uploads.map((upload: { id: string }) => upload.id)
       }
+
+      pendingUploadsRef.current = { key: submissionKey, ids: uploadIds }
+      saveCheckoutDraft(window.localStorage, { version: 1, idempotencyKey: submissionKey, fingerprint, formData, savedAt: Date.now(), uploadIds })
 
       const response = await fetch("/api/orders", {
         method: "POST",
@@ -192,6 +212,10 @@ export default function CheckoutPage() {
       const data = await response.json()
 
       if (!response.ok) {
+        if (response.status === 400 && uploadIds.length) {
+          pendingUploadsRef.current = null
+          saveCheckoutDraft(window.localStorage, { version: 1, idempotencyKey: submissionKey, fingerprint, formData, savedAt: Date.now() })
+        }
         // Проверяем, вернул ли сервер массив ошибок от Zod
         if (Array.isArray(data.error)) {
           const msg = data.error.map((issue: { message: string }) => issue.message).join(", ")
@@ -284,6 +308,7 @@ export default function CheckoutPage() {
             <div className="bg-card border rounded-2xl p-6 space-y-4">
               <h2 className="text-xl font-semibold">Фотографии (до 3-х, до 5 МБ каждая)</h2>
               <p className="text-sm text-muted-foreground">Помогут мастеру оценить степень загрязнения.</p>
+              {!photos.length && pendingUploadsRef.current?.ids.length ? <p className="text-sm">Ранее загруженные фотографии сохранены для повторной отправки. <button type="button" className="underline" onClick={invalidatePhotoSubmission}>Удалить</button></p> : null}
               
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                 {photos.map((photo, idx) => (
