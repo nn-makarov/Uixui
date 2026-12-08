@@ -19,6 +19,17 @@ import {
 } from "@/lib/checkout-draft"
 import { ArrowLeft, Loader2, UploadCloud, X } from "lucide-react"
 
+function PhotoPreview({ photo }: { photo: File }) {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    const objectUrl = URL.createObjectURL(photo)
+    setUrl(objectUrl)
+    return () => URL.revokeObjectURL(objectUrl)
+  }, [photo])
+  // eslint-disable-next-line @next/next/no-img-element
+  return url ? <img src={url} alt="Предпросмотр фотографии" className="w-full h-full object-cover" /> : null
+}
+
 export default function CheckoutPage() {
   const router = useRouter()
   const { items, clearCart, hasHydrated, setHasHydrated } = useCartStore()
@@ -30,6 +41,7 @@ export default function CheckoutPage() {
   const fingerprintRef = useRef("")
   const initializedRef = useRef(false)
   const completedRef = useRef(false)
+  const submittingRef = useRef(false)
 
   // Инициализация хранилища
   useEffect(() => {
@@ -115,6 +127,8 @@ export default function CheckoutPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (submittingRef.current || completedRef.current) return
+    submittingRef.current = true
     setIsSubmitting(true)
     setError(null)
     let succeeded = false
@@ -203,7 +217,10 @@ export default function CheckoutPage() {
             : "Что-то пошло не так",
       )
     } finally {
-      if (!succeeded) setIsSubmitting(false)
+      if (!succeeded) {
+        submittingRef.current = false
+        setIsSubmitting(false)
+      }
     }
   }
 
@@ -218,7 +235,7 @@ export default function CheckoutPage() {
         <h1 className="text-3xl font-bold mb-8">Оформление заявки</h1>
 
         <form onSubmit={handleSubmit} className="grid md:grid-cols-[1fr_320px] gap-8 items-start">
-          <div className="space-y-6">
+          <fieldset disabled={isSubmitting} className="space-y-6 min-w-0">
             <div className="bg-card border rounded-2xl p-6 space-y-4">
               <h2 className="text-xl font-semibold">Контактные данные</h2>
               
@@ -271,8 +288,7 @@ export default function CheckoutPage() {
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                 {photos.map((photo, idx) => (
                   <div key={idx} className="relative aspect-square rounded-xl overflow-hidden border bg-secondary/30">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={URL.createObjectURL(photo)} alt="Предпросмотр фотографии" className="w-full h-full object-cover" />
+                    <PhotoPreview photo={photo} />
                     <button
                       type="button"
                       onClick={() => removePhoto(idx)}
@@ -305,7 +321,7 @@ export default function CheckoutPage() {
                 <span className="text-sm">Я согласен на обработку персональных данных и принимаю условия <a href="/privacy" target="_blank" rel="noreferrer" className="text-primary hover:underline">политики конфиденциальности</a></span>
               </label>
             </div>
-          </div>
+          </fieldset>
 
           <div className="bg-card border rounded-2xl p-6 sticky top-24">
             <h2 className="text-xl font-semibold mb-4">Ваш заказ</h2>
