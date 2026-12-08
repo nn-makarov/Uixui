@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import type { Prisma } from "@prisma/client"
 import { calculateOrder, type RawCartItem } from "@/lib/pricing/calculate"
 import {
@@ -32,7 +33,10 @@ export class OrderCreateError extends Error {
   }
 }
 
-function replayExistingOrder(order: ExistingOrderForReplay) {
+function replayExistingOrder(order: ExistingOrderForReplay & { requestFingerprint: string | null }, fingerprint: string) {
+  if (order.requestFingerprint !== fingerprint) {
+    throw new OrderCreateError("Ключ отправки уже использован. Если заявка была создана ранее, обратитесь к администратору.", 409)
+  }
   try {
     const token = getExistingPublicTokenReplay(order)
     return token
@@ -53,8 +57,24 @@ export async function createPublicOrder(
   data: PublicOrderCreateData,
   uploadSessionId: string | undefined,
 ) {
+  const fingerprint = createHash("sha256").update(JSON.stringify({
+    customerName: data.customerName,
+    customerPhone: data.customerPhone,
+    address: data.address,
+    desiredDate: data.desiredDate,
+    desiredTime: data.desiredTime,
+    comment: data.comment || null,
+    outOfTown: data.outOfTown,
+    uploadIds: [...data.uploadIds].sort(),
+    uploadSessionId: data.uploadIds.length ? uploadSessionId : null,
+    items: data.items.map(item => JSON.stringify({
+      category: item.category, variant: item.variant, quantity: item.quantity,
+      strongDirt: item.strongDirt, secondSide: item.secondSide,
+      description: item.description || null,
+    })).sort(),
+  })).digest("hex")
   const existing = await client.order.findUnique({ where: { idempotencyKey } })
-  if (existing) return replayExistingOrder(existing)
+  if (existing) return replayExistingOrder(existing, fingerprint)
 
   const [tariff, company] = await Promise.all([
     client.tariff.findUnique({ where: { id: "singleton" } }),
@@ -111,6 +131,7 @@ export async function createPublicOrder(
           publicTokenIssuedAt: publicToken.issuedAt,
           publicTokenExpiresAt: publicToken.expiresAt,
           idempotencyKey,
+          requestFingerprint: fingerprint,
           customerName: data.customerName,
           customerPhone: data.customerPhone,
           address: data.address,
@@ -155,7 +176,7 @@ export async function createPublicOrder(
   } catch (error) {
     if ((typeof error === "object" && error !== null && "code" in error && error.code === "P2002") || (error instanceof OrderCreateError && (error.status === 409 || error.status === 400))) {
       const racedOrder = await client.order.findUnique({ where: { idempotencyKey } })
-      if (racedOrder) return replayExistingOrder(racedOrder)
+      if (racedOrder) return replayExistingOrder(racedOrder, fingerprint)
     }
     throw error
   }
