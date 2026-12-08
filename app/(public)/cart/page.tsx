@@ -39,10 +39,10 @@ export default function CartPage() {
 
   const getItemTotal = (item: (typeof items)[number]) => {
     if (item.needsPhotoQuote || item.category === "OTHER") return null
-    let amount = getBasePrice(item) * item.quantity
-    if (item.strongDirt) amount += amount * ((tariff?.strongDirtPercent ?? 30) / 100)
-    if (item.secondSide && item.category === "MATTRESS") amount += amount * ((tariff?.mattressSecondSidePercent ?? 50) / 100)
-    return Math.round(amount)
+    let multiplier = 1
+    if (item.strongDirt) multiplier += (tariff?.strongDirtPercent ?? 30) / 100
+    if (item.secondSide && item.category === "MATTRESS") multiplier += (tariff?.mattressSecondSidePercent ?? 50) / 100
+    return Math.round(getBasePrice(item) * item.quantity * multiplier)
   }
 
   const total = items.reduce((sum, item) => sum + (getItemTotal(item) ?? 0), 0)
