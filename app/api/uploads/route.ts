@@ -37,7 +37,7 @@ export async function POST(req: Request) {
     await mkdir(storageRoot, { recursive: true })
     const uploaded = []
     for (const file of files) {
-      if (file.size <= 0 || file.size > MAX_UPLOAD_BYTES) throw new Error("Размер фотографии должен быть не более 5 МБ")
+      if (file.size <= 0 || file.size > MAX_UPLOAD_BYTES) throw new PhotoProcessingError("Размер фотографии должен быть не более 5 МБ")
       const bytes = new Uint8Array(await file.arrayBuffer())
       const processed = await processUploadedPhoto(bytes)
 
@@ -62,10 +62,11 @@ export async function POST(req: Request) {
   } catch (error) {
     if (createdKeys.length) await prisma.tempUpload.deleteMany({ where: { storageKey: { in: createdKeys } } }).catch(() => undefined)
     await Promise.all(createdKeys.map((key) => unlink(path.join(storageRoot, key)).catch(() => undefined)))
-    const message = error instanceof PhotoProcessingError || error instanceof Error
-      ? error.message
-      : "Не удалось загрузить фотографии"
-    return NextResponse.json({ error: message }, { status: 400 })
+    if (error instanceof PhotoProcessingError) {
+      return NextResponse.json({ error: error.message }, { status: 400 })
+    }
+    console.error("Ошибка загрузки фотографий:", error)
+    return NextResponse.json({ error: "Не удалось загрузить фотографии" }, { status: 500 })
   }
 }
 
