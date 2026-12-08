@@ -16,24 +16,25 @@ export async function cleanupUploadStorage(
     select: { id: true, storageKey: true },
   })
 
+  let deletedExpired = 0
   let deletedExpiredFiles = 0
   for (const upload of expired) {
+    const claimed = await client.tempUpload.deleteMany({ where: { id: upload.id, expiresAt: { lt: now } } })
+    if (claimed.count !== 1) continue
+    deletedExpired += 1
     try {
       await unlink(path.join(root, path.basename(upload.storageKey)))
       deletedExpiredFiles += 1
-    } catch {
-      // Missing files are still removed from the database below.
+    } catch (error) {
+      if (!(typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT")) {
+        console.error("Не удалось удалить просроченный файл:", error)
+      }
     }
   }
 
-  if (expired.length) {
-    await client.tempUpload.deleteMany({ where: { id: { in: expired.map((item) => item.id) } } })
-  }
-
-  const [linkedPhotos, activeTemporaryUploads] = await Promise.all([
-    client.orderPhoto.findMany({ select: { storageKey: true } }),
-    client.tempUpload.findMany({ select: { storageKey: true } }),
-  ])
+  // Read temporary references first: conversion to an order is atomic.
+  const activeTemporaryUploads = await client.tempUpload.findMany({ select: { storageKey: true } })
+  const linkedPhotos = await client.orderPhoto.findMany({ select: { storageKey: true } })
   const referencedFiles = new Set(
     [...linkedPhotos, ...activeTemporaryUploads].map((item) => path.basename(item.storageKey)),
   )
@@ -52,6 +53,8 @@ export async function cleanupUploadStorage(
     try {
       const fileStat = await stat(filePath)
       if (now.getTime() - fileStat.mtimeMs < orphanGraceMs) continue
+      if (await client.tempUpload.findFirst({ where: { storageKey: entry.name }, select: { id: true } })) continue
+      if (await client.orderPhoto.findFirst({ where: { storageKey: entry.name }, select: { id: true } })) continue
       await unlink(filePath)
       deletedOrphanedFiles += 1
     } catch {
@@ -60,7 +63,7 @@ export async function cleanupUploadStorage(
   }
 
   return {
-    deletedExpired: expired.length,
+    deletedExpired,
     deletedExpiredFiles,
     deletedOrphanedFiles,
   }
