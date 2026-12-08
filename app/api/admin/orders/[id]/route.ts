@@ -4,11 +4,11 @@ import { prisma } from "@/lib/db"
 import { auth } from "@/lib/auth"
 import { z } from "zod"
 import { OrderAgreementError } from "@/lib/orders/agreement"
-import { applyAdminOrderUpdate } from "@/lib/orders/update"
+import { applyAdminOrderUpdate, OrderUpdateConflict } from "@/lib/orders/update"
 
 const updateSchema = z.object({
   status: z.enum(["NEW", "AGREED", "COMPLETED", "CANCELLED"]).optional(),
-  finalPrice: z.number().int().min(0).nullable().optional(),
+  finalPrice: z.number().int().min(0).max(2_147_483_647).nullable().optional(),
   agreedDateTime: z.string().datetime().nullable().optional(),
   adminNotes: z.string().max(5000).nullable().optional(),
 }).strict()
@@ -71,6 +71,7 @@ export async function PATCH(
     return NextResponse.json(updated, { headers: { "Cache-Control": "private, no-store" } })
   } catch (error) {
     if (error instanceof z.ZodError) return NextResponse.json({ error: error.issues }, { status: 400 })
+    if (error instanceof OrderUpdateConflict) return NextResponse.json({ error: error.message }, { status: 409 })
     if (error instanceof OrderAgreementError) {
       return NextResponse.json({ error: error.message }, { status: error.status })
     }
