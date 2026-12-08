@@ -1,0 +1,48 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: cleaning_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d cleaning_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://ci:ci-only-password@localhost:5432/cleaning_test
+      AUTH_SECRET: ci-only-auth-secret-not-for-production-123456
+      PUBLIC_TOKEN_SECRET: ci-only-public-token-not-for-production-123456
+      CRON_SECRET: ci-only-cron-secret-not-for-production-123456
+      AUTH_URL: http://localhost:3000
+      AUTH_TRUST_HOST: "true"
+      BOOTSTRAP_ADMIN_EMAIL: ci@example.invalid
+      BOOTSTRAP_ADMIN_PASSWORD: CiOnly!TestPassword123456
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run db:migrate
+      - run: npm run db:seed
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - run: npm run build
+      - run: npm audit --audit-level=high
