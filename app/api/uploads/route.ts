@@ -80,8 +80,17 @@ export async function DELETE(req: Request) {
     const ids = Array.isArray(body.ids) ? body.ids.filter((id: unknown): id is string => typeof id === "string") : []
     if (!ids.length || ids.length > MAX_FILES) return NextResponse.json({ error: "Некорректный список фотографий" }, { status: 400 })
     const uploads = await prisma.tempUpload.findMany({ where: { id: { in: ids }, sessionId } })
-    await Promise.all(uploads.map((upload) => unlink(path.join(storageRoot, path.basename(upload.storageKey))).catch(() => undefined)))
-    await prisma.tempUpload.deleteMany({ where: { id: { in: uploads.map((upload) => upload.id) }, sessionId } })
+    for (const upload of uploads) {
+      const claimed = await prisma.tempUpload.deleteMany({ where: { id: upload.id, sessionId } })
+      if (claimed.count !== 1) continue
+      try {
+        await unlink(path.join(storageRoot, path.basename(upload.storageKey)))
+      } catch (error) {
+        if (!(typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT")) {
+          console.error("Не удалось удалить временный файл:", error)
+        }
+      }
+    }
     return NextResponse.json({ success: true })
   } catch {
     return NextResponse.json({ error: "Не удалось удалить фотографии" }, { status: 500 })
