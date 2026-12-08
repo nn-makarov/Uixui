@@ -153,7 +153,7 @@ export async function createPublicOrder(
 
     return { token: publicToken.token, status: 201 as const }
   } catch (error) {
-    if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002" || error instanceof OrderCreateError && error.status === 409) {
+    if ((typeof error === "object" && error !== null && "code" in error && error.code === "P2002") || (error instanceof OrderCreateError && (error.status === 409 || error.status === 400))) {
       const racedOrder = await client.order.findUnique({ where: { idempotencyKey } })
       if (racedOrder) return replayExistingOrder(racedOrder)
     }
