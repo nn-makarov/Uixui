@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { getEditableBusinessDateTime } from "@/lib/date-time"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { Header } from "@/components/layout/Header"
@@ -286,7 +287,7 @@ export default function CheckoutPage() {
               <div className="grid sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <label className="text-sm font-medium">Желаемая дата</label>
-                  <Input type="date" value={formData.desiredDate} onChange={e => setFormData({...formData, desiredDate: e.target.value})} />
+                  <Input type="date" min={getEditableBusinessDateTime(new Date().toISOString()).date} value={formData.desiredDate} onChange={e => setFormData({...formData, desiredDate: e.target.value})} />
                 </div>
                 <div className="space-y-2">
                   <label className="text-sm font-medium">Желаемое время</label>
