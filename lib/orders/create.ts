@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import { getEditableBusinessDateTime } from "@/lib/date-time"
 import type { Prisma } from "@prisma/client"
 import { calculateOrder, type RawCartItem } from "@/lib/pricing/calculate"
 import {
@@ -76,6 +77,10 @@ export async function createPublicOrder(
   const existing = await client.order.findUnique({ where: { idempotencyKey } })
   if (existing) return replayExistingOrder(existing, fingerprint)
 
+  if (data.desiredDate && data.desiredDate < getEditableBusinessDateTime(new Date().toISOString()).date) {
+    throw new OrderCreateError("Желаемая дата не может быть в прошлом", 400)
+  }
+
   const [tariff, company] = await Promise.all([
     client.tariff.findUnique({ where: { id: "singleton" } }),
     client.company.findUnique({ where: { id: "singleton" } }),
@@ -135,7 +140,7 @@ export async function createPublicOrder(
           customerName: data.customerName,
           customerPhone: data.customerPhone,
           address: data.address,
-          desiredDate: data.desiredDate ? new Date(`${data.desiredDate}T00:00:00`) : null,
+          desiredDate: data.desiredDate ? new Date(`${data.desiredDate}T00:00:00Z`) : null,
           desiredTime: data.desiredTime,
           comment: data.comment || null,
           outOfTown: data.outOfTown,
