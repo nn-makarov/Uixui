@@ -57,8 +57,9 @@ export default function CheckoutPage() {
   useEffect(() => {
     if (!hasHydrated || initializedRef.current) return
 
-    const draft = loadCheckoutDraft(window.localStorage)
-    const initialFormData = draft?.formData ?? emptyCheckoutFormData()
+    clearCheckoutDraft(window.localStorage)
+    const draft = loadCheckoutDraft(window.sessionStorage)
+    const initialFormData = draft ? { ...draft.formData, consentPd: false } : emptyCheckoutFormData()
     const currentFingerprint = createCheckoutFingerprint(initialFormData, items)
     const nextKey = draft && draft.fingerprint === currentFingerprint
       ? draft.idempotencyKey
@@ -89,7 +90,7 @@ export default function CheckoutPage() {
     fingerprintRef.current = fingerprint
     if (nextKey !== idempotencyKey) setIdempotencyKey(nextKey)
 
-    saveCheckoutDraft(window.localStorage, {
+    saveCheckoutDraft(window.sessionStorage, {
       version: 1,
       idempotencyKey: nextKey,
       fingerprint,
@@ -160,7 +161,7 @@ export default function CheckoutPage() {
       idempotencyKeyRef.current = submissionKey
       fingerprintRef.current = fingerprint
       setIdempotencyKey(submissionKey)
-      saveCheckoutDraft(window.localStorage, {
+      saveCheckoutDraft(window.sessionStorage, {
         version: 1,
         idempotencyKey: submissionKey,
         fingerprint,
@@ -194,7 +195,7 @@ export default function CheckoutPage() {
       }
 
       pendingUploadsRef.current = { key: submissionKey, ids: uploadIds }
-      saveCheckoutDraft(window.localStorage, { version: 1, idempotencyKey: submissionKey, fingerprint, formData, savedAt: Date.now(), uploadIds })
+      saveCheckoutDraft(window.sessionStorage, { version: 1, idempotencyKey: submissionKey, fingerprint, formData, savedAt: Date.now(), uploadIds })
 
       const response = await fetch("/api/orders", {
         method: "POST",
@@ -215,7 +216,7 @@ export default function CheckoutPage() {
       if (!response.ok) {
         if (response.status === 400 && uploadIds.length) {
           pendingUploadsRef.current = null
-          saveCheckoutDraft(window.localStorage, { version: 1, idempotencyKey: submissionKey, fingerprint, formData, savedAt: Date.now() })
+          saveCheckoutDraft(window.sessionStorage, { version: 1, idempotencyKey: submissionKey, fingerprint, formData, savedAt: Date.now() })
         }
         // Проверяем, вернул ли сервер массив ошибок от Zod
         if (Array.isArray(data.error)) {
@@ -227,7 +228,7 @@ export default function CheckoutPage() {
 
       succeeded = true
       completedRef.current = true
-      clearCheckoutDraft(window.localStorage)
+      clearCheckoutDraft(window.sessionStorage)
       idempotencyKeyRef.current = ""
       fingerprintRef.current = ""
       setIdempotencyKey("")
