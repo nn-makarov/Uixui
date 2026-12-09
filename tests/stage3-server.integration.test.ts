@@ -28,7 +28,7 @@ function validOrderPayload() {
     customerName: "Stage 3 Test",
     customerPhone: "+70000000000",
     address: "Тестовый адрес, 1",
-    desiredDate: "2026-12-01",
+    desiredDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
     desiredTime: "15:00",
     comment: "Изолированный тест",
     outOfTown: false,
