@@ -33,6 +33,12 @@ export class PricingError extends Error {
   }
 }
 
+function assertMoney(value: number) {
+  if (!Number.isSafeInteger(value) || value < 0 || value > 2_147_483_647) {
+    throw new PricingError("Стоимость заказа выходит за допустимые пределы")
+  }
+}
+
 export function calculateOrder(items: RawCartItem[], outOfTown: boolean, tariff: Tariff) {
   if (!items.length) throw new PricingError("Корзина пуста")
 
@@ -67,7 +73,9 @@ export function calculateOrder(items: RawCartItem[], outOfTown: boolean, tariff:
     }
 
     const lineTotal = Math.round(basePrice * item.quantity * multiplier)
+    assertMoney(lineTotal)
     knownCleaningTotal += lineTotal
+    assertMoney(knownCleaningTotal)
     processedItems.push({ ...item, needsPhotoQuote: false, unitPrice: basePrice, lineTotal, title: catalogItem.title })
   }
 
@@ -75,6 +83,10 @@ export function calculateOrder(items: RawCartItem[], outOfTown: boolean, tariff:
   const hasKnownItems = processedItems.some((item) => !item.needsPhotoQuote)
   const estimatedCleaning = hasKnownItems ? Math.max(knownCleaningTotal, tariff.minOrder) : 0
   const estimatedOutOfTown = outOfTown ? tariff.outOfTownFee : 0
+
+  assertMoney(estimatedCleaning)
+  assertMoney(estimatedOutOfTown)
+  assertMoney(estimatedCleaning + estimatedOutOfTown)
 
   return {
     estimatedCleaning,

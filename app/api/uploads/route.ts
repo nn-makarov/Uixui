@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { readBoundedForm, readBoundedJson, RequestBodyError } from "@/lib/security/request-body"
 import { hasSameOrigin } from "@/lib/security/origin"
 import { randomUUID } from "node:crypto"
 import { mkdir, writeFile, unlink } from "node:fs/promises"
@@ -28,7 +29,7 @@ export async function POST(req: Request) {
   const sessionId = getSessionId(req)
   const createdKeys: string[] = []
   try {
-    const form = await req.formData()
+    const form = await readBoundedForm(req, MAX_FILES * MAX_UPLOAD_BYTES + 1024 * 1024)
     const files = form.getAll("files").filter((entry): entry is File => entry instanceof File)
     if (!files.length || files.length > MAX_FILES) {
       return NextResponse.json({ error: "Можно загрузить от 1 до 3 фотографий" }, { status: 400 })
@@ -37,7 +38,7 @@ export async function POST(req: Request) {
     await mkdir(storageRoot, { recursive: true })
     const uploaded = []
     for (const file of files) {
-      if (file.size <= 0 || file.size > MAX_UPLOAD_BYTES) throw new Error("Размер фотографии должен быть не более 5 МБ")
+      if (file.size <= 0 || file.size > MAX_UPLOAD_BYTES) throw new PhotoProcessingError("Размер фотографии должен быть не более 5 МБ")
       const bytes = new Uint8Array(await file.arrayBuffer())
       const processed = await processUploadedPhoto(bytes)
 
@@ -62,10 +63,12 @@ export async function POST(req: Request) {
   } catch (error) {
     if (createdKeys.length) await prisma.tempUpload.deleteMany({ where: { storageKey: { in: createdKeys } } }).catch(() => undefined)
     await Promise.all(createdKeys.map((key) => unlink(path.join(storageRoot, key)).catch(() => undefined)))
-    const message = error instanceof PhotoProcessingError || error instanceof Error
-      ? error.message
-      : "Не удалось загрузить фотографии"
-    return NextResponse.json({ error: message }, { status: 400 })
+    if (error instanceof RequestBodyError) return NextResponse.json({ error: error.message }, { status: error.status })
+    if (error instanceof PhotoProcessingError) {
+      return NextResponse.json({ error: error.message }, { status: 400 })
+    }
+    console.error("Ошибка загрузки фотографий:", error)
+    return NextResponse.json({ error: "Не удалось загрузить фотографии" }, { status: 500 })
   }
 }
 
@@ -75,14 +78,24 @@ export async function DELETE(req: Request) {
   if (limited) return limited
   const sessionId = getSessionId(req)
   try {
-    const body = await req.json()
-    const ids = Array.isArray(body.ids) ? body.ids.filter((id: unknown): id is string => typeof id === "string") : []
+    const body = await readBoundedJson(req, 16 * 1024) as { ids?: unknown } | null
+    const ids = Array.isArray(body?.ids) ? body.ids.filter((id: unknown): id is string => typeof id === "string") : []
     if (!ids.length || ids.length > MAX_FILES) return NextResponse.json({ error: "Некорректный список фотографий" }, { status: 400 })
     const uploads = await prisma.tempUpload.findMany({ where: { id: { in: ids }, sessionId } })
-    await Promise.all(uploads.map((upload) => unlink(path.join(storageRoot, path.basename(upload.storageKey))).catch(() => undefined)))
-    await prisma.tempUpload.deleteMany({ where: { id: { in: uploads.map((upload) => upload.id) }, sessionId } })
+    for (const upload of uploads) {
+      const claimed = await prisma.tempUpload.deleteMany({ where: { id: upload.id, sessionId } })
+      if (claimed.count !== 1) continue
+      try {
+        await unlink(path.join(storageRoot, path.basename(upload.storageKey)))
+      } catch (error) {
+        if (!(typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT")) {
+          console.error("Не удалось удалить временный файл:", error)
+        }
+      }
+    }
     return NextResponse.json({ success: true })
-  } catch {
+  } catch (error) {
+    if (error instanceof RequestBodyError) return NextResponse.json({ error: error.message }, { status: error.status })
     return NextResponse.json({ error: "Не удалось удалить фотографии" }, { status: 500 })
   }
 }

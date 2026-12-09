@@ -4,7 +4,7 @@ import test from "node:test"
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/db"
 import { OrderAgreementError } from "@/lib/orders/agreement"
-import { createPublicOrder } from "@/lib/orders/create"
+import { createPublicOrder, OrderCreateError } from "@/lib/orders/create"
 import { hashPublicToken } from "@/lib/orders/public-token"
 import { applyAdminOrderUpdate } from "@/lib/orders/update"
 
@@ -28,7 +28,7 @@ function validOrderPayload() {
     customerName: "Stage 3 Test",
     customerPhone: "+70000000000",
     address: "Тестовый адрес, 1",
-    desiredDate: "2026-12-01",
+    desiredDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
     desiredTime: "15:00",
     comment: "Изолированный тест",
     outOfTown: false,
@@ -104,6 +104,19 @@ test("Stage 3 server integration", async (suite) => {
     })
 
     assert.equal(await prisma.order.count({ where: { idempotencyKey: key } }), 0)
+  })
+
+  await suite.test("same key with changed payload returns conflict", async () => {
+    const key = `stage3-conflict-${crypto.randomUUID()}`
+    await withRollback(async (tx) => {
+      const runInTransaction = <T>(callback: (client: Prisma.TransactionClient) => Promise<T>) => callback(tx)
+      await createPublicOrder(tx, runInTransaction, key, validOrderPayload(), undefined)
+      await assert.rejects(
+        createPublicOrder(tx, runInTransaction, key, { ...validOrderPayload(), address: "Другой адрес, 2" }, undefined),
+        (error) => error instanceof OrderCreateError && error.status === 409,
+      )
+      assert.equal(await tx.order.count({ where: { idempotencyKey: key } }), 1)
+    })
   })
 
   await suite.test("a lost response followed by retry does not create a duplicate order", async () => {

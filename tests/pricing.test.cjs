@@ -62,3 +62,15 @@ test("unknown other-service variant is rejected", () => {
 test("quantity is limited to 1..50", () => {
   assert.throws(() => calculateOrder([{ ...sofa, quantity: 51 }], false, tariff), PricingError)
 })
+
+test("combined mattress surcharges are additive", () => {
+  const result = calculateOrder([{ ...sofa, category: "MATTRESS", variant: "double", strongDirt: true, secondSide: true }], false, tariff)
+  assert.equal(result.estimatedTotal, 450000)
+})
+
+test("rejects line and aggregate integer overflow", () => {
+  const expensive = { ...tariff, priceSofa2: 100000000 }
+  assert.throws(() => calculateOrder([{ ...sofa, quantity: 50 }], false, expensive), PricingError)
+  assert.throws(() => calculateOrder([{ ...sofa, quantity: 20 }, { ...sofa, quantity: 20 }], false, expensive), PricingError)
+  assert.throws(() => calculateOrder([{ ...sofa, quantity: 21 }], true, { ...expensive, outOfTownFee: 100000000 }), PricingError)
+})

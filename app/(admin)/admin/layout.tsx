@@ -8,14 +8,14 @@ import { ThemeToggle } from "@/components/theme/ThemeToggle"
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const session = await auth()
 
-  if (!session) {
+  if (!session?.user || (session.user as { role?: string }).role !== "OWNER") {
     redirect("/login")
   }
 
   return (
-    <div className="flex min-h-screen bg-secondary/20">
+    <div className="flex flex-col md:flex-row min-h-screen bg-secondary/20">
       {/* Боковое меню */}
-      <aside className="w-64 bg-card border-r flex flex-col fixed inset-y-0">
+      <aside className="w-full md:w-64 bg-card border-b md:border-r flex flex-col md:fixed md:inset-y-0">
         <div className="h-16 flex items-center justify-between px-4 border-b">
           <div className="flex items-center">
             <Sparkles className="w-5 h-5 text-primary mr-2" />
@@ -24,7 +24,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <ThemeToggle />
         </div>
         
-        <nav className="flex-1 p-4 space-y-2">
+        <nav className="flex-1 p-2 md:p-4 flex flex-wrap md:block gap-1 md:space-y-2">
           <Link href="/admin/orders" className="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg hover:bg-secondary text-foreground">
             <LayoutDashboard className="w-4 h-4" /> Заявки
           </Link>
@@ -49,7 +49,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       </aside>
 
       {/* Контент */}
-      <main className="flex-1 ml-64 p-8">
+      <main className="flex-1 min-w-0 md:ml-64 p-4 md:p-8">
         {children}
       </main>
     </div>

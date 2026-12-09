@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto"
+import { getEditableBusinessDateTime } from "@/lib/date-time"
 import type { Prisma } from "@prisma/client"
 import { calculateOrder, type RawCartItem } from "@/lib/pricing/calculate"
 import {
@@ -32,7 +34,10 @@ export class OrderCreateError extends Error {
   }
 }
 
-function replayExistingOrder(order: ExistingOrderForReplay) {
+function replayExistingOrder(order: ExistingOrderForReplay & { requestFingerprint: string | null }, fingerprint: string) {
+  if (order.requestFingerprint !== fingerprint) {
+    throw new OrderCreateError("Ключ отправки уже использован. Если заявка была создана ранее, обратитесь к администратору.", 409)
+  }
   try {
     const token = getExistingPublicTokenReplay(order)
     return token
@@ -53,8 +58,28 @@ export async function createPublicOrder(
   data: PublicOrderCreateData,
   uploadSessionId: string | undefined,
 ) {
+  const fingerprint = createHash("sha256").update(JSON.stringify({
+    customerName: data.customerName,
+    customerPhone: data.customerPhone,
+    address: data.address,
+    desiredDate: data.desiredDate,
+    desiredTime: data.desiredTime,
+    comment: data.comment || null,
+    outOfTown: data.outOfTown,
+    uploadIds: [...data.uploadIds].sort(),
+    uploadSessionId: data.uploadIds.length ? uploadSessionId : null,
+    items: data.items.map(item => JSON.stringify({
+      category: item.category, variant: item.variant, quantity: item.quantity,
+      strongDirt: item.strongDirt, secondSide: item.secondSide,
+      description: item.description || null,
+    })).sort(),
+  })).digest("hex")
   const existing = await client.order.findUnique({ where: { idempotencyKey } })
-  if (existing) return replayExistingOrder(existing)
+  if (existing) return replayExistingOrder(existing, fingerprint)
+
+  if (data.desiredDate && data.desiredDate < getEditableBusinessDateTime(new Date().toISOString()).date) {
+    throw new OrderCreateError("Желаемая дата не может быть в прошлом", 400)
+  }
 
   const [tariff, company] = await Promise.all([
     client.tariff.findUnique({ where: { id: "singleton" } }),
@@ -91,6 +116,19 @@ export async function createPublicOrder(
         throw new OrderCreateError("Фотографии устарели. Загрузите их ещё раз.", 400)
       }
 
+      if (uploads.length) {
+        const claimed = await tx.tempUpload.deleteMany({
+          where: {
+            id: { in: uploads.map((upload) => upload.id) },
+            sessionId: uploadSessionId,
+            expiresAt: { gt: new Date() },
+          },
+        })
+        if (claimed.count !== uploads.length) {
+          throw new OrderCreateError("Фотографии уже использованы или устарели. Загрузите их ещё раз.", 409)
+        }
+      }
+
       const createdOrder = await tx.order.create({
         data: {
           publicTokenHash: publicToken.hash,
@@ -98,10 +136,11 @@ export async function createPublicOrder(
           publicTokenIssuedAt: publicToken.issuedAt,
           publicTokenExpiresAt: publicToken.expiresAt,
           idempotencyKey,
+          requestFingerprint: fingerprint,
           customerName: data.customerName,
           customerPhone: data.customerPhone,
           address: data.address,
-          desiredDate: data.desiredDate ? new Date(`${data.desiredDate}T00:00:00`) : null,
+          desiredDate: data.desiredDate ? new Date(`${data.desiredDate}T00:00:00Z`) : null,
           desiredTime: data.desiredTime,
           comment: data.comment || null,
           outOfTown: data.outOfTown,
@@ -135,23 +174,14 @@ export async function createPublicOrder(
         },
       })
 
-      if (uploads.length) {
-        await tx.tempUpload.deleteMany({
-          where: {
-            id: { in: uploads.map((upload) => upload.id) },
-            sessionId: uploadSessionId,
-          },
-        })
-      }
-
       return createdOrder
     })
 
     return { token: publicToken.token, status: 201 as const }
   } catch (error) {
-    if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
+    if ((typeof error === "object" && error !== null && "code" in error && error.code === "P2002") || (error instanceof OrderCreateError && (error.status === 409 || error.status === 400))) {
       const racedOrder = await client.order.findUnique({ where: { idempotencyKey } })
-      if (racedOrder) return replayExistingOrder(racedOrder)
+      if (racedOrder) return replayExistingOrder(racedOrder, fingerprint)
     }
     throw error
   }

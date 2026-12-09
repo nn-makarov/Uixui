@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { readBoundedJson, RequestBodyError } from "@/lib/security/request-body"
 import { hasSameOrigin } from "@/lib/security/origin"
 import { prisma } from "@/lib/db"
 import { z } from "zod"
@@ -59,7 +60,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const body = await req.json()
+    const body = await readBoundedJson(req)
     const data = orderSchema.parse(body)
     const uploadSessionId = req.headers.get("cookie")?.match(/(?:^|;\s*)upload-session=([a-zA-Z0-9-]{20,80})/)?.[1]
     const result = await createPublicOrder(
@@ -78,6 +79,7 @@ export async function POST(req: Request) {
     }
     return NextResponse.json({ token: result.token }, { status: result.status })
   } catch (error) {
+    if (error instanceof RequestBodyError) return NextResponse.json({ error: error.message }, { status: error.status })
     if (error instanceof z.ZodError) return NextResponse.json({ error: error.issues }, { status: 400 })
     if (error instanceof OrderCreateError) return NextResponse.json({ error: error.message }, { status: error.status })
     if (error instanceof PricingError) return NextResponse.json({ error: error.message }, { status: 400 })

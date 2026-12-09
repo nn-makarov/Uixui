@@ -4,12 +4,12 @@ MVP веб-приложения для выездной химчистки мя�
 
 ## Локальный запуск
 
-Требуются Node.js 20+, npm и Docker Desktop.
+Требуются Node.js 22+, npm и Docker Desktop.
 
 1. Установить зависимости:
 
    ```bash
-   npm install
+   npm ci
    ```
 
 2. Создать `.env` на основе `.env.example`.
@@ -85,8 +85,9 @@ MVP веб-приложения для выездной химчистки мя�
 ```bash
 npm run typecheck
 npm run lint
-npm run test:pricing
+npm run test:unit
 npm run build
+npm audit --audit-level=high
 ```
 
 ## Фотографии
@@ -94,3 +95,22 @@ npm run build
 Фотографии сохраняются вне публичной папки в каталоге `.storage/uploads`. Временные загрузки живут 24 часа. Для удаления незавершённых загрузок нужно настроить ежедневный GET-запрос к `/api/cron/cleanup-uploads` с заголовком `Authorization: Bearer <CRON_SECRET>`.
 
 Текущая реализация хранилища рассчитана на локальный диск одного постоянно работающего экземпляра приложения. Для production-развёртывания на нескольких экземплярах или на платформе с эфемерной файловой системой перед запуском подключите постоянный приватный диск либо S3-совместимое хранилище и настройте резервное копирование фотографий и PostgreSQL.
+
+## Production: контейнер приложения
+
+Используйте отдельный production override. В .env задайте DATABASE_URL с хостом db:5432, реальные секреты, AUTH_URL с внешним HTTPS-адресом. Не публикуйте .env.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml build
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d db
+docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm app npm run db:migrate
+# Только для первоначального создания владельца и настроек:
+docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm app npm run db:seed
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d app
+```
+
+Перед миграцией существующей БД сделайте резервную копию. Не используйте down -v: это удаляет тома. Настройте внешний HTTPS reverse proxy на 127.0.0.1:3000, лимит тела 16 МиБ, таймауты и ограничение параллельных загрузок. Проверьте соответствие Origin, Host и HTTPS-схемы за proxy. Настройте ежедневную очистку через защищённый cron endpoint и резервное копирование обоих томов. CSP Report-Only пока предназначен для проверки в браузере, а не для блокировки скриптов.
+
+Новая миграция добавляет nullable requestFingerprint. Старые заявки остаются доступными по действующим публичным ссылкам; повтор по старому ключу без отпечатка возвращает 409. Новые заявки повторяются с тем же ключом и идентификаторами фотографий.
+
+Черновик заявки хранится в sessionStorage текущей вкладки, а прежний localStorage-черновик удаляется при открытии оформления. Повтор после перезагрузки вкладки поддерживается; после закрытия вкладки восстановление не гарантируется. Согласие необходимо подтвердить заново.

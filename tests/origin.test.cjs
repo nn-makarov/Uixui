@@ -66,3 +66,15 @@ test("an explicit Origin must match the request URL", () => {
     true,
   )
 })
+
+test("custom header cannot override foreign origin", () => {
+  assert.equal(hasSameOrigin(new Request("https://cleaning.example/api/orders", {
+    method: "POST",
+    headers: { host: "cleaning.example", origin: "https://evil.example", [SAME_ORIGIN_REQUEST_HEADER]: SAME_ORIGIN_REQUEST_VALUE },
+  })), false)
+})
+test("different scheme is rejected", () => {
+  assert.equal(hasSameOrigin(new Request("https://cleaning.example/api/orders", {
+    method: "POST", headers: { host: "cleaning.example", origin: "http://cleaning.example" },
+  })), false)
+})

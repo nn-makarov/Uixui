@@ -10,6 +10,13 @@ export type AdminOrderUpdate = {
 
 type OrderClient = Pick<Prisma.TransactionClient, "order">
 
+export class OrderUpdateConflict extends Error {
+  constructor() {
+    super("Заявка была изменена. Обновите страницу и повторите попытку.")
+    this.name = "OrderUpdateConflict"
+  }
+}
+
 export async function applyAdminOrderUpdate(
   client: OrderClient,
   id: string,
@@ -31,8 +38,9 @@ export async function applyAdminOrderUpdate(
 
   assertValidOrderAgreement(effectiveStatus, finalPrice, agreedDateTime)
 
-  return client.order.update({
-    where: { id },
+  try {
+    return await client.order.update({
+    where: { id, status: current.status, finalPrice: current.finalPrice, agreedDateTime: current.agreedDateTime },
     data: {
       ...(data.status !== undefined ? { status: data.status } : {}),
       ...(data.finalPrice !== undefined ? { finalPrice: data.finalPrice } : {}),
@@ -46,5 +54,11 @@ export async function applyAdminOrderUpdate(
       agreedDateTime: true,
       adminNotes: true,
     },
-  })
+    })
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "P2025") {
+      throw new OrderUpdateConflict()
+    }
+    throw error
+  }
 }

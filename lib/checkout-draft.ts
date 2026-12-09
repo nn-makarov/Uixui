@@ -28,6 +28,7 @@ export type CheckoutDraft = {
   fingerprint: string
   formData: CheckoutFormData
   savedAt: number
+  uploadIds?: string[]
 }
 
 export function emptyCheckoutFormData(): CheckoutFormData {
@@ -102,6 +103,7 @@ function isValidDraft(value: unknown): value is CheckoutDraft {
     && typeof draft.fingerprint === "string"
     && typeof draft.savedAt === "number"
     && Number.isFinite(draft.savedAt)
+    && (draft.uploadIds === undefined || (Array.isArray(draft.uploadIds) && draft.uploadIds.length <= 3 && draft.uploadIds.every(id => typeof id === "string")))
     && isValidFormData(draft.formData)
 }
 

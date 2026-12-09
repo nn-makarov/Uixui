@@ -14,7 +14,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         password: { label: "Пароль", type: "password" }
       },
       async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) return null
+        if (typeof credentials?.email !== "string" || typeof credentials?.password !== "string" || !credentials.email || !credentials.password || credentials.email.length > 254 || credentials.password.length > 1024) return null
         
         const user = await prisma.user.findUnique({
           where: { email: credentials.email as string }
@@ -34,6 +34,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (user) {
         token.role = (user as { role?: string }).role
       }
+      if (!token.sub) return null
+      const current = await prisma.user.findUnique({ where: { id: token.sub }, select: { role: true } })
+      if (!current || current.role !== "OWNER") return null
+      token.role = current.role
       return token
     },
     async session({ session, token }) {

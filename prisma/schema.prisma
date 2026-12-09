@@ -72,6 +72,7 @@ model Order {
   publicTokenIssuedAt DateTime
   publicTokenExpiresAt DateTime
   idempotencyKey  String?     @unique
+  requestFingerprint String?
   status          OrderStatus @default(NEW)
 
   customerName    String
