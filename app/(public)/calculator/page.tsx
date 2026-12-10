@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
+import Image from "next/image"
 import { Header } from "@/components/layout/Header"
 import { Footer } from "@/components/layout/Footer"
 import { Button } from "@/components/ui/button"
@@ -52,6 +53,10 @@ export default function CalculatorPage() {
       .catch((error) => console.error(error))
   }, [])
   const [category, setCategory] = useState<keyof typeof TARIFFS>("SOFA")
+  useEffect(() => {
+    const value = new URLSearchParams(window.location.search).get("category")
+    if (value && Object.prototype.hasOwnProperty.call(TARIFFS, value)) setCategory(value as keyof typeof TARIFFS)
+  }, [])
   const [selectedVariant, setSelectedVariant] = useState<number>(0)
   const [quantity, setQuantity] = useState(1)
   const [strongDirt, setStrongDirt] = useState(false)
@@ -102,8 +107,9 @@ export default function CalculatorPage() {
                     key={cat}
                     variant={category === cat ? "default" : "outline"}
                     onClick={() => { setCategory(cat as keyof typeof TARIFFS); setSelectedVariant(0) }}
-                    className="rounded-full"
+                    className="rounded-xl h-auto flex-col p-2 min-w-20"
                   >
+                    {cat !== "OTHER" && <Image src={`/furniture/${({SOFA:"sofa",ARMCHAIR:"armchair",MATTRESS:"mattress",CHAIR:"chair"} as Record<string,string>)[cat]}.svg`} alt="" width={100} height={66} className="rounded-lg w-20 h-auto" />}
                     {cat === "SOFA" && "Диваны"}
                     {cat === "ARMCHAIR" && "Кресла"}
                     {cat === "MATTRESS" && "Матрасы"}
@@ -142,7 +148,7 @@ export default function CalculatorPage() {
                   <div className="flex items-center gap-3">
                     <Button variant="outline" size="icon" onClick={() => setQuantity(Math.max(1, quantity - 1))}>-</Button>
                     <span className="w-8 text-center font-medium">{quantity}</span>
-                    <Button variant="outline" size="icon" onClick={() => setQuantity(quantity + 1)}>+</Button>
+                    <Button variant="outline" size="icon" disabled={quantity >= 50} onClick={() => setQuantity(Math.min(50, quantity + 1))}>+</Button>
                   </div>
                 </div>
                 
@@ -184,6 +190,7 @@ export default function CalculatorPage() {
                 )}
               </div>
               
+              <div className="border-t pt-4 mb-4"><p className="text-sm text-muted-foreground">Стоимость выбранной мебели</p><p className="text-3xl font-bold tabular-nums">{category === "OTHER" ? "По фото" : `${(Math.round(currentPrice * quantity * (1 + (strongDirt ? strongDirtPercent / 100 : 0) + (category === "MATTRESS" && secondSide ? secondSidePercent / 100 : 0))) / 100).toLocaleString("ru-RU")} ₽`}</p></div>
               {formError && <p className="text-sm text-destructive mb-2">{formError}</p>}
               <Button className="w-full mb-3 rounded-full h-12" onClick={handleAdd}>
                 <Plus className="w-4 h-4 mr-2" /> Добавить в корзину
