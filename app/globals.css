@@ -92,3 +92,21 @@
   button, a { transition: background-color 180ms, color 180ms, border-color 180ms, box-shadow 180ms; }
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } button, a { transition: none; } }
 }
+
+/* Interior-led landing composition. Local artwork remains the offline fallback. */
+.home-hero { background: var(--background); min-height: 530px; }
+.home-hero-photo { position:absolute; inset:0 0 0 35%; z-index:-2; background: url("/furniture/sofa.svg") center/cover no-repeat; background-image:url("https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1800&q=85"),url("/furniture/sofa.svg"); }
+.home-hero-shade { position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,var(--background) 0%,var(--background) 31%,color-mix(in oklch,var(--background) 94%,transparent) 43%,transparent 82%); }
+.dark .home-hero-photo { filter:brightness(.48) saturate(.72); }
+.dark .home-hero-shade { background:linear-gradient(90deg,var(--background) 0%,var(--background) 28%,color-mix(in oklch,var(--background) 90%,transparent) 43%,transparent 85%); }
+.home-service-photo { background-position:center; background-size:cover; background-repeat:no-repeat; }
+.home-service-sofa { background-image:url("https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=640&q=80"),url("/furniture/sofa.svg"); }
+.home-service-armchair { background-image:url("https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=640&q=80"),url("/furniture/armchair.svg"); }
+.home-service-mattress { background-image:url("https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=640&q=80"),url("/furniture/mattress.svg"); }
+.home-service-chair { background-image:url("https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=640&q=80"),url("/furniture/chair.svg"); }
+.dark .home-service-photo { filter:brightness(.8); }
+@media(max-width:767px) {
+ .home-hero { min-height:0; }
+ .home-hero-photo { inset:0 0 0 0; background-position:65% center; }
+ .home-hero-shade,.dark .home-hero-shade { background:linear-gradient(90deg,color-mix(in oklch,var(--background) 96%,transparent),color-mix(in oklch,var(--background) 78%,transparent)); }
+}
