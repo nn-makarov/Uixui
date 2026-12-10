@@ -1,4 +1,5 @@
 import Link from "next/link"
+import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { Header } from "@/components/layout/Header"
 import { Footer } from "@/components/layout/Footer"
@@ -23,7 +24,7 @@ export default async function Home() {
       <Header companyName={data.name} phone={data.phone} />
       
       <main className="flex-1">
-        <section className="relative overflow-hidden pt-24 pb-32 md:pt-36 md:pb-48">
+        <section className="relative overflow-hidden pt-12 pb-16 md:pt-20 md:pb-24">
           <div className="container mx-auto px-4 md:px-6 relative z-10">
             <div className="grid lg:grid-cols-2 gap-12 items-center">
               <div className="max-w-2xl">
@@ -51,9 +52,7 @@ export default async function Home() {
               </div>
               <div className="relative lg:ml-auto w-full max-w-lg mx-auto lg:max-w-none">
                 <div className="aspect-square md:aspect-[4/3] rounded-3xl overflow-hidden bg-secondary shadow-2xl">
-                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/10 to-primary/5">
-                    <span className="text-muted-foreground font-medium">Фото идеально чистого дивана</span>
-                  </div>
+                  <Image src="/furniture/sofa.svg" alt="Мягкий диван" width={600} height={400} priority className="w-full h-full object-cover dark:brightness-75 dark:saturate-50" />
                 </div>
               </div>
             </div>
@@ -95,17 +94,17 @@ export default async function Home() {
             </div>
             <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
               {[
-                { title: "Диваны", price: "от 2 500 ₽", desc: "Прямые и угловые, любые ткани" },
-                { title: "Кресла", price: "от 1 500 ₽", desc: "Включая кресла-кровати" },
-                { title: "Матрасы", price: "от 1 800 ₽", desc: "Очистка с двух сторон" },
-                { title: "Стулья", price: "от 800 ₽", desc: "Сиденья и спинки" }
+                { image: "sofa", category: "SOFA", title: "Диваны", price: "от 2 500 ₽", desc: "Прямые и угловые, любые ткани" },
+                { image: "armchair", category: "ARMCHAIR", title: "Кресла", price: "от 1 500 ₽", desc: "Включая кресла-кровати" },
+                { image: "mattress", category: "MATTRESS", title: "Матрасы", price: "от 1 800 ₽", desc: "Очистка с двух сторон" },
+                { image: "chair", category: "CHAIR", title: "Стулья", price: "от 800 ₽", desc: "Сиденья и спинки" }
               ].map((item) => (
-                <div key={item.title} className="bg-card rounded-2xl border p-6 flex flex-col hover:border-primary transition-colors cursor-default">
-                  <div className="h-32 bg-secondary/50 rounded-xl mb-4 flex items-center justify-center">Фото</div>
+                <Link href={`/calculator?category=${item.category}`} key={item.title} className="bg-card rounded-2xl border p-4 flex flex-col hover:border-primary hover:shadow-lg transition-shadow">
+                  <Image src={`/furniture/${item.image}.svg`} alt={item.title} width={600} height={400} className="w-full aspect-[3/2] object-cover rounded-xl mb-4 dark:brightness-75" />
                   <h3 className="text-xl font-semibold mb-1">{item.title}</h3>
                   <p className="text-primary font-medium mb-2">{item.price}</p>
                   <p className="text-sm text-muted-foreground">{item.desc}</p>
-                </div>
+                </Link>
               ))}
             </div>
           </div>
