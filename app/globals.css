@@ -32,49 +32,49 @@
 
 :root {
   color-scheme: light;
-  --background: oklch(0.98 0.01 60); /* Теплый белый */
-  --foreground: oklch(0.2 0.02 240); /* Тёмно-синий */
+  --background: oklch(0.975 0.009 70); /* Теплый белый */
+  --foreground: oklch(0.24 0.03 250); /* Тёмно-синий */
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.2 0.02 240);
+  --card-foreground: oklch(0.24 0.03 250);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.2 0.02 240);
-  --primary: oklch(0.4 0.15 250); /* Глубокий синий */
+  --popover-foreground: oklch(0.24 0.03 250);
+  --primary: oklch(0.24 0.025 250); /* Глубокий синий */
   --primary-foreground: oklch(0.98 0 0);
   --secondary: oklch(0.92 0.02 60);
-  --secondary-foreground: oklch(0.2 0.02 240);
+  --secondary-foreground: oklch(0.24 0.03 250);
   --muted: oklch(0.92 0.02 60);
   --muted-foreground: oklch(0.5 0.02 240);
   --accent: oklch(0.92 0.02 60);
-  --accent-foreground: oklch(0.2 0.02 240);
+  --accent-foreground: oklch(0.24 0.03 250);
   --destructive: oklch(0.6 0.2 20);
   --destructive-foreground: oklch(0.98 0 0);
   --border: oklch(0.9 0.02 60);
   --input: oklch(0.9 0.02 60);
-  --ring: oklch(0.4 0.15 250);
+  --ring: oklch(0.24 0.025 250);
   --radius: 0.75rem;
 }
 
 .dark {
   color-scheme: dark;
-  --background: oklch(0.15 0.02 240); /* Глубокий тёмно-синий */
-  --foreground: oklch(0.98 0.01 60);
-  --card: oklch(0.2 0.02 240);
-  --card-foreground: oklch(0.98 0.01 60);
-  --popover: oklch(0.2 0.02 240);
-  --popover-foreground: oklch(0.98 0.01 60);
-  --primary: oklch(0.6 0.15 250); /* Ярче для тёмной темы */
-  --primary-foreground: oklch(0.15 0.02 240);
+  --background: oklch(0.19 0.025 250); /* Глубокий тёмно-синий */
+  --foreground: oklch(0.975 0.009 70);
+  --card: oklch(0.24 0.03 250);
+  --card-foreground: oklch(0.975 0.009 70);
+  --popover: oklch(0.24 0.03 250);
+  --popover-foreground: oklch(0.975 0.009 70);
+  --primary: oklch(0.66 0.17 250); /* Ярче для тёмной темы */
+  --primary-foreground: oklch(0.19 0.025 250);
   --secondary: oklch(0.25 0.02 240);
-  --secondary-foreground: oklch(0.98 0.01 60);
+  --secondary-foreground: oklch(0.975 0.009 70);
   --muted: oklch(0.25 0.02 240);
   --muted-foreground: oklch(0.7 0.02 240);
   --accent: oklch(0.25 0.02 240);
-  --accent-foreground: oklch(0.98 0.01 60);
+  --accent-foreground: oklch(0.975 0.009 70);
   --destructive: oklch(0.5 0.2 20);
   --destructive-foreground: oklch(0.98 0 0);
   --border: oklch(0.25 0.02 240);
   --input: oklch(0.25 0.02 240);
-  --ring: oklch(0.6 0.15 250);
+  --ring: oklch(0.66 0.17 250);
 }
 
 @layer base {
@@ -84,4 +84,11 @@
   body {
     @apply bg-background text-foreground antialiased selection:bg-primary/20;
   }
+}
+
+@layer base {
+  html { scroll-behavior: smooth; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button, a { transition: background-color 180ms, color 180ms, border-color 180ms, box-shadow 180ms; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } button, a { transition: none; } }
 }
