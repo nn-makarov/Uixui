@@ -1,5 +1,4 @@
 import Link from "next/link"
-import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { Header } from "@/components/layout/Header"
 import { Footer } from "@/components/layout/Footer"
@@ -24,42 +23,23 @@ export default async function Home() {
       <Header companyName={data.name} phone={data.phone} />
       
       <main className="flex-1">
-        <section className="relative overflow-hidden pt-12 pb-16 md:pt-20 md:pb-24">
-          <div className="container mx-auto px-4 md:px-6 relative z-10">
-            <div className="grid lg:grid-cols-2 gap-12 items-center">
-              <div className="max-w-2xl">
-                <div className="inline-flex items-center rounded-full border px-3 py-1 text-sm font-medium bg-secondary mb-6">
-                  <SparklesIcon className="mr-2 h-4 w-4" /> Профессиональное оборудование
-                </div>
-                <h1 className="text-4xl md:text-6xl font-bold tracking-tight mb-6">
-                  {data.heroTitle}
-                </h1>
-                <p className="text-lg text-muted-foreground mb-8 max-w-lg">
-                  {data.heroSubtitle}
-                </p>
-                <div className="flex flex-col sm:flex-row gap-4">
-                  <Link href="/calculator">
-                    <Button size="lg" className="w-full sm:w-auto rounded-full text-base h-14 px-8">
-                      Рассчитать стоимость
-                    </Button>
-                  </Link>
-                  <Link href="#how-it-works">
-                    <Button size="lg" variant="outline" className="w-full sm:w-auto rounded-full text-base h-14 px-8">
-                      Как это работает
-                    </Button>
-                  </Link>
-                </div>
-              </div>
-              <div className="relative lg:ml-auto w-full max-w-lg mx-auto lg:max-w-none">
-                <div className="aspect-square md:aspect-[4/3] rounded-3xl overflow-hidden bg-secondary shadow-2xl">
-                  <Image src="/furniture/sofa.svg" alt="Мягкий диван" width={600} height={400} priority className="w-full h-full object-cover dark:brightness-75 dark:saturate-50" />
-                </div>
+        <section className="home-hero relative isolate overflow-hidden">
+          <div className="home-hero-photo" aria-hidden="true" />
+          <div className="home-hero-shade" aria-hidden="true" />
+          <div className="relative mx-auto max-w-7xl px-6 py-24 md:py-36 lg:py-44">
+            <div className="max-w-xl">
+              <p className="mb-5 text-xs font-semibold uppercase tracking-[.22em] text-muted-foreground">Профессиональная химчистка на дому</p>
+              <h1 className="text-4xl font-semibold leading-[1.08] tracking-[-.045em] sm:text-5xl lg:text-7xl">{data.heroTitle}</h1>
+              <p className="mt-6 max-w-md text-base leading-relaxed text-muted-foreground md:text-lg">{data.heroSubtitle}</p>
+              <div className="mt-9 flex flex-wrap gap-3">
+                <Button asChild size="lg" className="h-14 rounded-xl px-7"><Link href="/calculator">Рассчитать стоимость →</Link></Button>
+                <Button asChild size="lg" variant="outline" className="h-14 rounded-xl bg-background/70"><Link href="#services">Наши услуги</Link></Button>
               </div>
             </div>
           </div>
         </section>
 
-        <section className="py-16 md:py-24 bg-secondary/20 border-y">
+        <section className="py-8 md:py-12 bg-secondary/20 border-y">
           <div className="container mx-auto px-4 md:px-6">
             <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-8 text-center">
               <div className="flex flex-col items-center gap-3">
@@ -86,7 +66,7 @@ export default async function Home() {
           </div>
         </section>
 
-        <section id="services" className="py-20 md:py-28">
+        <section id="services" className="py-14 md:py-20">
           <div className="container mx-auto px-4 md:px-6">
             <div className="text-center mb-12">
               <h2 className="text-3xl md:text-4xl font-bold mb-4">Услуги и цены</h2>
@@ -100,7 +80,7 @@ export default async function Home() {
                 { image: "chair", category: "CHAIR", title: "Стулья", price: "от 800 ₽", desc: "Сиденья и спинки" }
               ].map((item) => (
                 <Link href={`/calculator?category=${item.category}`} key={item.title} className="bg-card rounded-2xl border p-4 flex flex-col hover:border-primary hover:shadow-lg transition-shadow">
-                  <Image src={`/furniture/${item.image}.svg`} alt={item.title} width={600} height={400} className="w-full aspect-[3/2] object-cover rounded-xl mb-4 dark:brightness-75" />
+                  <div role="img" aria-label={item.title} className={`home-service-photo home-service-${item.image} mb-4 aspect-[4/3] rounded-xl`} />
                   <h3 className="text-xl font-semibold mb-1">{item.title}</h3>
                   <p className="text-primary font-medium mb-2">{item.price}</p>
                   <p className="text-sm text-muted-foreground">{item.desc}</p>
@@ -139,14 +119,3 @@ export default async function Home() {
   )
 }
 
-function SparklesIcon(props: React.ComponentProps<"svg">) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
-      <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
-      <path d="M5 3v4" />
-      <path d="M19 17v4" />
-      <path d="M3 5h4" />
-      <path d="M17 19h4" />
-    </svg>
-  )
-}
